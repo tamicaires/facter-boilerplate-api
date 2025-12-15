@@ -57,7 +57,7 @@ export class TokenService {
 
     return this.jwtService.signAsync(payload, {
       secret,
-      expiresIn: `${expiresInDays}d` as `${number}d`,
+      expiresIn: `${expiresInDays}d`,
     });
   }
 

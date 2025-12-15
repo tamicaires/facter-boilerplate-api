@@ -19,9 +19,10 @@ export interface ApiResponse<T> {
 }
 
 @Injectable()
-export class TransformInterceptor<T>
-  implements NestInterceptor<T, ApiResponse<T>>
-{
+export class TransformInterceptor<T> implements NestInterceptor<
+  T,
+  ApiResponse<T>
+> {
   intercept(
     context: ExecutionContext,
     next: CallHandler,
@@ -29,11 +30,7 @@ export class TransformInterceptor<T>
     return next.handle().pipe(
       map((response) => {
         // Se já está no formato { data, meta? }, retorna como está
-        if (
-          response &&
-          typeof response === 'object' &&
-          'data' in response
-        ) {
+        if (response && typeof response === 'object' && 'data' in response) {
           return response as ApiResponse<T>;
         }
 

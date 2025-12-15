@@ -93,7 +93,9 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     // Unknown errors
     const message =
-      exception instanceof Error ? exception.message : 'Erro interno do servidor.';
+      exception instanceof Error
+        ? exception.message
+        : 'Erro interno do servidor.';
 
     return {
       status: HttpStatus.INTERNAL_SERVER_ERROR,
@@ -106,9 +108,10 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     };
   }
 
-  private handlePrismaError(
-    exception: Prisma.PrismaClientKnownRequestError,
-  ): { status: number; errorResponse: ErrorResponse } {
+  private handlePrismaError(exception: Prisma.PrismaClientKnownRequestError): {
+    status: number;
+    errorResponse: ErrorResponse;
+  } {
     switch (exception.code) {
       case 'P2002': {
         // Unique constraint violation
