@@ -8,6 +8,9 @@ import { RegisterUseCase } from './use-cases/register.use-case';
 import { RefreshTokenUseCase } from './use-cases/refresh-token.use-case';
 import { LogoutUseCase } from './use-cases/logout.use-case';
 import { GetMeUseCase } from './use-cases/get-me.use-case';
+import { ForgotPasswordUseCase } from './use-cases/forgot-password.use-case';
+import { ResetPasswordUseCase } from './use-cases/reset-password.use-case';
+import { ChangePasswordUseCase } from './use-cases/change-password.use-case';
 import { PasswordService } from '../../infra/auth/services/password.service';
 import { TokenService } from '../../infra/auth/services/token.service';
 import { RefreshTokenService } from '../../infra/auth/services/refresh-token.service';
@@ -36,6 +39,9 @@ import { JwtAuthGuard } from '../../infra/auth/guards/jwt-auth.guard';
     RefreshTokenUseCase,
     LogoutUseCase,
     GetMeUseCase,
+    ForgotPasswordUseCase,
+    ResetPasswordUseCase,
+    ChangePasswordUseCase,
     PasswordService,
     TokenService,
     RefreshTokenService,
