@@ -23,6 +23,15 @@ const envSchema = z.object({
 
   // Frontend URL (for CORS)
   FRONTEND_URL: z.string().url().default('http://localhost:3000'),
+
+  // Mail (optional - dev mode logs to console)
+  MAIL_HOST: z.string().optional(),
+  MAIL_PORT: z.coerce.number().optional().default(587),
+  MAIL_SECURE: z.enum(['true', 'false']).optional().default('false'),
+  MAIL_USER: z.string().optional(),
+  MAIL_PASS: z.string().optional(),
+  MAIL_FROM_NAME: z.string().optional().default('Facter'),
+  MAIL_FROM_ADDRESS: z.string().email().optional(),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

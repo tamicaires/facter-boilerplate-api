@@ -4,6 +4,7 @@ import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './infra/database/prisma/prisma.module';
+import { MailModule } from './infra/mail/mail.module';
 import { AuthModule } from './application/auth/auth.module';
 import { configLoad, validateEnv } from './config';
 import { GlobalExceptionFilter } from './infra/http/filters';
@@ -19,6 +20,7 @@ validateEnv();
       load: configLoad,
     }),
     PrismaModule,
+    MailModule,
     AuthModule,
   ],
   controllers: [AppController],
