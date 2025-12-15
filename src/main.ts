@@ -43,4 +43,4 @@ async function bootstrap() {
   logger.log(`🚀 Server running on http://localhost:${env.PORT}/api`);
 }
 
-bootstrap();
+void bootstrap();

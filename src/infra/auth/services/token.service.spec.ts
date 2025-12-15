@@ -5,7 +5,6 @@ import { TokenService } from './token.service';
 
 describe('TokenService', () => {
   let service: TokenService;
-  let jwtService: JwtService;
 
   const mockConfigService = {
     get: jest.fn((key: string) => {
@@ -34,7 +33,6 @@ describe('TokenService', () => {
     }).compile();
 
     service = module.get<TokenService>(TokenService);
-    jwtService = module.get<JwtService>(JwtService);
 
     jest.clearAllMocks();
   });

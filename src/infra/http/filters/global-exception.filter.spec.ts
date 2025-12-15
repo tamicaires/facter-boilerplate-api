@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { HttpStatus, HttpException } from '@nestjs/common';
+import { HttpStatus, HttpException, ArgumentsHost } from '@nestjs/common';
 import { GlobalExceptionFilter } from './global-exception.filter';
 import { AppException } from '../../../core/exceptions/app.exception';
 import { NotFoundException } from '../../../core/exceptions/not-found.exception';
@@ -21,7 +21,7 @@ describe('GlobalExceptionFilter', () => {
   });
   const mockArgumentsHost = {
     switchToHttp: mockHttpArgumentsHost,
-  } as any;
+  } as unknown as ArgumentsHost;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -99,6 +99,7 @@ describe('GlobalExceptionFilter', () => {
       expect(mockStatus).toHaveBeenCalledWith(HttpStatus.INTERNAL_SERVER_ERROR);
       expect(mockJson).toHaveBeenCalledWith(
         expect.objectContaining({
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
           error: expect.objectContaining({
             code: ErrorCode.INTERNAL_ERROR,
           }),

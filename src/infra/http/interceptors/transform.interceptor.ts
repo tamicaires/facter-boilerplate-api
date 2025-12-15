@@ -28,13 +28,11 @@ export class TransformInterceptor<T> implements NestInterceptor<
     next: CallHandler,
   ): Observable<ApiResponse<T>> {
     return next.handle().pipe(
-      map((response) => {
-        // Se já está no formato { data, meta? }, retorna como está
+      map((response: T | ApiResponse<T>) => {
         if (response && typeof response === 'object' && 'data' in response) {
-          return response as ApiResponse<T>;
+          return response;
         }
 
-        // Transforma para o formato padrão
         return {
           data: response,
         };
