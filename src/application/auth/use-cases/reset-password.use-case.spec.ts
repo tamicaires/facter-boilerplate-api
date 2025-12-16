@@ -34,12 +34,20 @@ describe('ResetPasswordUseCase', () => {
     prismaService = {
       passwordResetToken: { findUnique: jest.fn() },
       user: { update: jest.fn() },
-      $transaction: jest.fn().mockImplementation((callback) =>
-        callback({
-          user: { update: jest.fn() },
-          passwordResetToken: { update: jest.fn() },
-        }),
-      ),
+      $transaction: jest
+        .fn()
+        .mockImplementation(
+          async (
+            callback: (tx: {
+              user: { update: jest.Mock };
+              passwordResetToken: { update: jest.Mock };
+            }) => Promise<void>,
+          ) =>
+            callback({
+              user: { update: jest.fn() },
+              passwordResetToken: { update: jest.fn() },
+            }),
+        ),
     };
 
     passwordService = { hash: jest.fn().mockResolvedValue('hashed-password') };

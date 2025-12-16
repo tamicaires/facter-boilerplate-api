@@ -2,7 +2,10 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { ForgotPasswordUseCase } from './forgot-password.use-case';
 import { PrismaService } from '../../../infra/database/prisma/prisma.service';
-import { MAIL_SERVICE } from '../../../infra/mail/mail.interface';
+import {
+  MAIL_SERVICE,
+  SendMailOptions,
+} from '../../../infra/mail/mail.interface';
 
 describe('ForgotPasswordUseCase', () => {
   let useCase: ForgotPasswordUseCase;
@@ -119,16 +122,19 @@ describe('ForgotPasswordUseCase', () => {
 
       await useCase.execute({ email: 'john@example.com' });
 
-      expect(mailService.send).toHaveBeenCalledWith(
-        expect.objectContaining({
-          context: expect.objectContaining({
-            name: mockUser.name,
-            expiresIn: '1 hora',
-            year: new Date().getFullYear(),
-            resetUrl: expect.stringContaining('http://localhost:3000'),
-          }),
-        }),
-      );
+      expect(mailService.send).toHaveBeenCalled();
+      const calls = mailService.send.mock.calls as [[SendMailOptions]];
+      const sendCall = calls[0][0];
+      const context = sendCall.context as {
+        name: string;
+        expiresIn: string;
+        year: number;
+        resetUrl: string;
+      };
+      expect(context.name).toBe(mockUser.name);
+      expect(context.expiresIn).toBe('1 hora');
+      expect(context.year).toBe(new Date().getFullYear());
+      expect(context.resetUrl).toContain('http://localhost:3000');
     });
   });
 });

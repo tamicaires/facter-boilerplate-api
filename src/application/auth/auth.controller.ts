@@ -7,6 +7,7 @@ import {
   HttpStatus,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle, SkipThrottle } from '@nestjs/throttler';
 import { LoginUseCase } from './use-cases/login.use-case';
 import { RegisterUseCase } from './use-cases/register.use-case';
 import { RefreshTokenUseCase } from './use-cases/refresh-token.use-case';
@@ -42,24 +43,28 @@ export class AuthController {
   ) {}
 
   @Post('login')
+  @Throttle({ auth: {} })
   @HttpCode(HttpStatus.OK)
   async login(@Body() dto: LoginDto): Promise<TokenResponseDto> {
     return this.loginUseCase.execute(dto);
   }
 
   @Post('register')
+  @Throttle({ auth: {} })
   @HttpCode(HttpStatus.CREATED)
   async register(@Body() dto: RegisterDto): Promise<TokenResponseDto> {
     return this.registerUseCase.execute(dto);
   }
 
   @Post('refresh')
+  @SkipThrottle()
   @HttpCode(HttpStatus.OK)
   async refresh(@Body() dto: RefreshTokenDto): Promise<TokenResponseDto> {
     return this.refreshTokenUseCase.execute(dto);
   }
 
   @Post('logout')
+  @SkipThrottle()
   @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(JwtAuthGuard)
   async logout(
@@ -70,12 +75,14 @@ export class AuthController {
   }
 
   @Get('me')
+  @SkipThrottle()
   @UseGuards(JwtAuthGuard)
   async me(@CurrentUser('id') userId: string): Promise<UserResponseDto> {
     return this.getMeUseCase.execute(userId);
   }
 
   @Post('forgot-password')
+  @Throttle({ 'forgot-password': {} })
   @HttpCode(HttpStatus.OK)
   async forgotPassword(
     @Body() dto: ForgotPasswordDto,
@@ -87,6 +94,7 @@ export class AuthController {
   }
 
   @Post('reset-password')
+  @Throttle({ auth: {} })
   @HttpCode(HttpStatus.OK)
   async resetPassword(
     @Body() dto: ResetPasswordDto,
@@ -96,6 +104,7 @@ export class AuthController {
   }
 
   @Post('change-password')
+  @SkipThrottle()
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard)
   async changePassword(

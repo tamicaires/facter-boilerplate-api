@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
-import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './infra/database/prisma/prisma.module';
@@ -10,7 +11,6 @@ import { configLoad, validateEnv } from './config';
 import { GlobalExceptionFilter } from './infra/http/filters';
 import { TransformInterceptor } from './infra/http/interceptors';
 
-// Validate env on module load
 validateEnv();
 
 @Module({
@@ -19,6 +19,32 @@ validateEnv();
       isGlobal: true,
       load: configLoad,
     }),
+    ThrottlerModule.forRootAsync({
+      imports: [ConfigModule],
+      useFactory: (configService: ConfigService) => ({
+        throttlers: [
+          {
+            name: 'default',
+            ttl: configService.get<number>('throttle.global.ttl') || 60000,
+            limit: configService.get<number>('throttle.global.limit') || 100,
+          },
+          {
+            name: 'auth',
+            ttl: configService.get<number>('throttle.auth.ttl') || 60000,
+            limit: configService.get<number>('throttle.auth.limit') || 5,
+          },
+          {
+            name: 'forgot-password',
+            ttl:
+              configService.get<number>('throttle.forgotPassword.ttl') ||
+              300000,
+            limit:
+              configService.get<number>('throttle.forgotPassword.limit') || 3,
+          },
+        ],
+      }),
+      inject: [ConfigService],
+    }),
     PrismaModule,
     MailModule,
     AuthModule,
@@ -26,6 +52,10 @@ validateEnv();
   controllers: [AppController],
   providers: [
     AppService,
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
     {
       provide: APP_FILTER,
       useClass: GlobalExceptionFilter,
