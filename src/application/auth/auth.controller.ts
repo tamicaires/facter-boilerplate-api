@@ -16,10 +16,12 @@ import { GetMeUseCase } from './use-cases/get-me.use-case';
 import { ForgotPasswordUseCase } from './use-cases/forgot-password.use-case';
 import { ResetPasswordUseCase } from './use-cases/reset-password.use-case';
 import { ChangePasswordUseCase } from './use-cases/change-password.use-case';
+import { SwitchCompanyUseCase } from './use-cases/switch-company.use-case';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { LogoutDto } from './dto/logout.dto';
+import { SwitchCompanyDto } from './dto/switch-company.dto';
 import {
   ForgotPasswordDto,
   ResetPasswordDto,
@@ -40,6 +42,7 @@ export class AuthController {
     private readonly forgotPasswordUseCase: ForgotPasswordUseCase,
     private readonly resetPasswordUseCase: ResetPasswordUseCase,
     private readonly changePasswordUseCase: ChangePasswordUseCase,
+    private readonly switchCompanyUseCase: SwitchCompanyUseCase,
   ) {}
 
   @Post('login')
@@ -113,5 +116,16 @@ export class AuthController {
   ): Promise<{ message: string }> {
     await this.changePasswordUseCase.execute(userId, dto);
     return { message: 'Senha alterada com sucesso' };
+  }
+
+  @Post('switch-company')
+  @SkipThrottle()
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard)
+  async switchCompany(
+    @Body() dto: SwitchCompanyDto,
+    @CurrentUser('id') userId: string,
+  ): Promise<TokenResponseDto> {
+    return this.switchCompanyUseCase.execute(dto, userId);
   }
 }
