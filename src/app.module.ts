@@ -8,6 +8,7 @@ import { PrismaModule } from './infra/database/prisma/prisma.module';
 import { MailModule } from './infra/mail/mail.module';
 import { AuthModule } from './application/auth/auth.module';
 import { CompanyModule } from './application/company/company.module';
+import { CaslModule } from './infra/auth/casl/casl.module';
 import { configLoad, validateEnv } from './config';
 import { GlobalExceptionFilter } from './infra/http/filters';
 import { TransformInterceptor } from './infra/http/interceptors';
@@ -50,6 +51,7 @@ validateEnv();
     MailModule,
     AuthModule,
     CompanyModule,
+    CaslModule,
   ],
   controllers: [AppController],
   providers: [
