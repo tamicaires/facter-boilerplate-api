@@ -6,7 +6,9 @@ import {
   HttpCode,
   HttpStatus,
   UseGuards,
+  Res,
 } from '@nestjs/common';
+import { Response } from 'express';
 import { Throttle, SkipThrottle } from '@nestjs/throttler';
 import { LoginUseCase } from './use-cases/login.use-case';
 import { RegisterUseCase } from './use-cases/register.use-case';
@@ -37,6 +39,12 @@ import {
 import { TokenResponseDto, UserResponseDto } from './dto/token-response.dto';
 import { JwtAuthGuard } from '../../infra/auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../../infra/auth/decorators/current-user.decorator';
+import { Cookies } from '../../infra/http/decorators/cookies.decorator';
+import {
+  setAuthCookies,
+  clearAuthCookies,
+  COOKIE_NAMES,
+} from '../../infra/http/utils/cookie.utils';
 
 @Controller('auth')
 export class AuthController {
@@ -56,22 +64,39 @@ export class AuthController {
   @Post('login')
   @Throttle({ auth: {} })
   @HttpCode(HttpStatus.OK)
-  async login(@Body() dto: LoginDto): Promise<TokenResponseDto> {
-    return this.loginUseCase.execute(dto);
+  async login(
+    @Body() dto: LoginDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<TokenResponseDto> {
+    const result = await this.loginUseCase.execute(dto);
+    setAuthCookies(res, result.accessToken, result.refreshToken);
+    return result;
   }
 
   @Post('register')
   @Throttle({ auth: {} })
   @HttpCode(HttpStatus.CREATED)
-  async register(@Body() dto: RegisterDto): Promise<TokenResponseDto> {
-    return this.registerUseCase.execute(dto);
+  async register(
+    @Body() dto: RegisterDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<TokenResponseDto> {
+    const result = await this.registerUseCase.execute(dto);
+    setAuthCookies(res, result.accessToken, result.refreshToken);
+    return result;
   }
 
   @Post('refresh')
   @SkipThrottle()
   @HttpCode(HttpStatus.OK)
-  async refresh(@Body() dto: RefreshTokenDto): Promise<TokenResponseDto> {
-    return this.refreshTokenUseCase.execute(dto);
+  async refresh(
+    @Body() dto: RefreshTokenDto,
+    @Cookies(COOKIE_NAMES.REFRESH_TOKEN) cookieRefreshToken: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<TokenResponseDto> {
+    const refreshToken = cookieRefreshToken || dto.refreshToken;
+    const result = await this.refreshTokenUseCase.execute({ refreshToken });
+    setAuthCookies(res, result.accessToken, result.refreshToken);
+    return result;
   }
 
   @Post('logout')
@@ -80,9 +105,13 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   async logout(
     @Body() dto: LogoutDto,
+    @Cookies(COOKIE_NAMES.REFRESH_TOKEN) cookieRefreshToken: string | undefined,
     @CurrentUser('id') userId: string,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<void> {
-    await this.logoutUseCase.execute(dto, userId);
+    const refreshToken = cookieRefreshToken || dto.refreshToken;
+    await this.logoutUseCase.execute({ refreshToken }, userId);
+    clearAuthCookies(res);
   }
 
   @Get('me')
@@ -133,8 +162,11 @@ export class AuthController {
   async switchCompany(
     @Body() dto: SwitchCompanyDto,
     @CurrentUser('id') userId: string,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<TokenResponseDto> {
-    return this.switchCompanyUseCase.execute(dto, userId);
+    const result = await this.switchCompanyUseCase.execute(dto, userId);
+    setAuthCookies(res, result.accessToken, result.refreshToken);
+    return result;
   }
 
   @Get('permissions')

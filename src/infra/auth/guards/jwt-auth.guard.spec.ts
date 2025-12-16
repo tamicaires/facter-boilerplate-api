@@ -2,9 +2,11 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { TokenService } from '../services/token.service';
+import { COOKIE_NAMES } from '../../http/utils/cookie.utils';
 
 interface MockRequest {
   headers: { authorization?: string };
+  cookies?: Record<string, string>;
   user?: { id: string; email: string };
 }
 
@@ -14,11 +16,13 @@ describe('JwtAuthGuard', () => {
 
   const createMockExecutionContext = (
     authorizationHeader?: string,
+    cookies?: Record<string, string>,
   ): ExecutionContext => {
     const mockRequest: MockRequest = {
       headers: {
         authorization: authorizationHeader,
       },
+      cookies,
       user: undefined,
     };
 
@@ -123,6 +127,53 @@ describe('JwtAuthGuard', () => {
 
       await expect(guard.canActivate(context)).rejects.toThrow(
         UnauthorizedException,
+      );
+    });
+
+    it('should extract token from cookie when present', async () => {
+      const context = createMockExecutionContext(undefined, {
+        [COOKIE_NAMES.ACCESS_TOKEN]: 'cookie-token',
+      });
+      tokenService.verifyAccessToken.mockResolvedValue({
+        sub: 'user-id-123',
+        email: 'test@example.com',
+      });
+
+      const result = await guard.canActivate(context);
+
+      expect(result).toBe(true);
+      expect(tokenService.verifyAccessToken).toHaveBeenCalledWith(
+        'cookie-token',
+      );
+    });
+
+    it('should prefer cookie token over header token', async () => {
+      const context = createMockExecutionContext('Bearer header-token', {
+        [COOKIE_NAMES.ACCESS_TOKEN]: 'cookie-token',
+      });
+      tokenService.verifyAccessToken.mockResolvedValue({
+        sub: 'user-id-123',
+        email: 'test@example.com',
+      });
+
+      await guard.canActivate(context);
+
+      expect(tokenService.verifyAccessToken).toHaveBeenCalledWith(
+        'cookie-token',
+      );
+    });
+
+    it('should fallback to header when cookie is not present', async () => {
+      const context = createMockExecutionContext('Bearer header-token', {});
+      tokenService.verifyAccessToken.mockResolvedValue({
+        sub: 'user-id-123',
+        email: 'test@example.com',
+      });
+
+      await guard.canActivate(context);
+
+      expect(tokenService.verifyAccessToken).toHaveBeenCalledWith(
+        'header-token',
       );
     });
   });

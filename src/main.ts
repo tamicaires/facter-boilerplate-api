@@ -1,5 +1,6 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, Logger } from '@nestjs/common';
+import * as cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import { validateEnv } from './config';
 import { ValidationException } from './core/exceptions';
@@ -12,6 +13,9 @@ async function bootstrap() {
   const env = validateEnv();
 
   const app = await NestFactory.create(AppModule);
+
+  // Cookie parser (para httpOnly cookies de autenticação)
+  app.use(cookieParser());
 
   // CORS
   app.enableCors({

@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Request } from 'express';
 import { TokenService } from '../services/token.service';
+import { COOKIE_NAMES } from '../../http/utils/cookie.utils';
 
 interface AuthenticatedRequest extends Request {
   user?: { id: string; email: string };
@@ -17,7 +18,7 @@ export class JwtAuthGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    const token = this.extractTokenFromHeader(request);
+    const token = this.extractToken(request);
 
     if (!token) {
       throw new UnauthorizedException('Token não fornecido');
@@ -29,9 +30,13 @@ export class JwtAuthGuard implements CanActivate {
     return true;
   }
 
-  private extractTokenFromHeader(request: AuthenticatedRequest): string | null {
-    const [type, token] = request.headers.authorization?.split(' ') ?? [];
-    return type === 'Bearer' ? token : null;
+  private extractToken(request: AuthenticatedRequest): string | null {
+    const cookies = request.cookies as Record<string, string> | undefined;
+    const cookieToken = cookies?.[COOKIE_NAMES.ACCESS_TOKEN];
+    if (cookieToken) return cookieToken;
+
+    const [type, headerToken] = request.headers.authorization?.split(' ') ?? [];
+    return type === 'Bearer' ? headerToken : null;
   }
 
   private async verifyToken(
