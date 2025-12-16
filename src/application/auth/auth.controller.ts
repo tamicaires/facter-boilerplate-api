@@ -17,6 +17,13 @@ import { ForgotPasswordUseCase } from './use-cases/forgot-password.use-case';
 import { ResetPasswordUseCase } from './use-cases/reset-password.use-case';
 import { ChangePasswordUseCase } from './use-cases/change-password.use-case';
 import { SwitchCompanyUseCase } from './use-cases/switch-company.use-case';
+import {
+  GetPermissionsUseCase,
+  PermissionsResponseDto,
+} from './use-cases/get-permissions.use-case';
+import { CompanyGuard } from '../../infra/http/guards/company.guard';
+import { CurrentCompany } from '../../infra/http/decorators/current-company.decorator';
+import { CompanyContext } from '../company/services/company.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
@@ -43,6 +50,7 @@ export class AuthController {
     private readonly resetPasswordUseCase: ResetPasswordUseCase,
     private readonly changePasswordUseCase: ChangePasswordUseCase,
     private readonly switchCompanyUseCase: SwitchCompanyUseCase,
+    private readonly getPermissionsUseCase: GetPermissionsUseCase,
   ) {}
 
   @Post('login')
@@ -127,5 +135,14 @@ export class AuthController {
     @CurrentUser('id') userId: string,
   ): Promise<TokenResponseDto> {
     return this.switchCompanyUseCase.execute(dto, userId);
+  }
+
+  @Get('permissions')
+  @SkipThrottle()
+  @UseGuards(JwtAuthGuard, CompanyGuard)
+  async getPermissions(
+    @CurrentCompany() company: CompanyContext,
+  ): Promise<PermissionsResponseDto> {
+    return this.getPermissionsUseCase.execute(company);
   }
 }
