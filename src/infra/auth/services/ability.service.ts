@@ -1,28 +1,28 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Inject } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { AbilityFactory, AppAbility } from '../casl/ability.factory';
 import { RawPermission } from '../casl/casl.types';
+import { ICacheService, CACHE_SERVICE } from '../../cache/cache.interface';
 
-interface CacheEntry {
-  ability: AppAbility;
+interface CachedPermissions {
   permissions: RawPermission[];
-  expiresAt: number;
 }
 
 @Injectable()
 export class AbilityService {
-  private cache = new Map<string, CacheEntry>();
-  private readonly CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+  private readonly CACHE_PREFIX = 'ability';
+  private readonly CACHE_TTL = 300; // 5 minutes in seconds
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly abilityFactory: AbilityFactory,
+    @Inject(CACHE_SERVICE) private readonly cacheService: ICacheService,
   ) {}
 
   async getAbilityForMembership(membershipId: string): Promise<AppAbility> {
-    const cached = this.getFromCache(membershipId);
+    const cached = await this.getFromCache(membershipId);
     if (cached) {
-      return cached.ability;
+      return this.abilityFactory.createForPermissions(cached.permissions);
     }
 
     const membership = await this.fetchMembershipWithPermissions(membershipId);
@@ -41,29 +41,37 @@ export class AbilityService {
   async getPermissionsForMembership(
     membershipId: string,
   ): Promise<RawPermission[]> {
-    const cached = this.getFromCache(membershipId);
+    const cached = await this.getFromCache(membershipId);
     if (cached) {
       return cached.permissions;
     }
 
     await this.getAbilityForMembership(membershipId);
-    return this.cache.get(membershipId)?.permissions ?? [];
+    const newCached = await this.getFromCache(membershipId);
+    return newCached?.permissions ?? [];
   }
 
-  invalidateCache(membershipId: string): void {
-    this.cache.delete(membershipId);
+  async invalidateCache(membershipId: string): Promise<void> {
+    await this.cacheService.del(this.getCacheKey(membershipId));
   }
 
-  invalidateAllCache(): void {
-    this.cache.clear();
-  }
-
-  private getFromCache(membershipId: string): CacheEntry | null {
-    const cached = this.cache.get(membershipId);
-    if (cached && cached.expiresAt > Date.now()) {
-      return cached;
+  async invalidateAllCache(): Promise<void> {
+    const keys = await this.cacheService.keys(`${this.CACHE_PREFIX}:*`);
+    for (const key of keys) {
+      await this.cacheService.del(key);
     }
-    return null;
+  }
+
+  private getCacheKey(membershipId: string): string {
+    return `${this.CACHE_PREFIX}:${membershipId}`;
+  }
+
+  private async getFromCache(
+    membershipId: string,
+  ): Promise<CachedPermissions | null> {
+    return this.cacheService.get<CachedPermissions>(
+      this.getCacheKey(membershipId),
+    );
   }
 
   private async fetchMembershipWithPermissions(membershipId: string) {
@@ -83,20 +91,19 @@ export class AbilityService {
     });
   }
 
-  private cacheOwnerAbility(membershipId: string): AppAbility {
-    const ability = this.abilityFactory.createForOwner();
+  private async cacheOwnerAbility(membershipId: string): Promise<AppAbility> {
     const permissions: RawPermission[] = [{ action: 'manage', subject: 'all' }];
 
-    this.cache.set(membershipId, {
-      ability,
-      permissions,
-      expiresAt: Date.now() + this.CACHE_TTL,
-    });
+    await this.cacheService.set(
+      this.getCacheKey(membershipId),
+      { permissions },
+      this.CACHE_TTL,
+    );
 
-    return ability;
+    return this.abilityFactory.createForOwner();
   }
 
-  private cacheRoleAbility(
+  private async cacheRoleAbility(
     membershipId: string,
     membership: {
       role: {
@@ -105,7 +112,7 @@ export class AbilityService {
         }>;
       };
     },
-  ): AppAbility {
+  ): Promise<AppAbility> {
     const permissions: RawPermission[] = membership.role.permissions.map(
       (rp) => ({
         action: rp.permission.action,
@@ -113,14 +120,12 @@ export class AbilityService {
       }),
     );
 
-    const ability = this.abilityFactory.createForPermissions(permissions);
+    await this.cacheService.set(
+      this.getCacheKey(membershipId),
+      { permissions },
+      this.CACHE_TTL,
+    );
 
-    this.cache.set(membershipId, {
-      ability,
-      permissions,
-      expiresAt: Date.now() + this.CACHE_TTL,
-    });
-
-    return ability;
+    return this.abilityFactory.createForPermissions(permissions);
   }
 }

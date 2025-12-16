@@ -2,18 +2,25 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { AbilityService } from './ability.service';
 import { AbilityFactory } from '../casl/ability.factory';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { CACHE_SERVICE } from '../../cache/cache.interface';
 
 describe('AbilityService', () => {
   let service: AbilityService;
   let prismaService: { membership: { findUnique: jest.Mock } };
+  let cacheService: {
+    get: jest.Mock;
+    set: jest.Mock;
+    del: jest.Mock;
+    keys: jest.Mock;
+  };
 
   const mockMembershipWithPermissions = {
     id: 'membership-123',
     isOwner: false,
     role: {
       permissions: [
-        { permission: { action: 'read', subject: 'User', conditions: null } },
-        { permission: { action: 'create', subject: 'User', conditions: null } },
+        { permission: { action: 'read', subject: 'User' } },
+        { permission: { action: 'create', subject: 'User' } },
       ],
     },
   };
@@ -29,11 +36,19 @@ describe('AbilityService', () => {
       membership: { findUnique: jest.fn() },
     };
 
+    cacheService = {
+      get: jest.fn(),
+      set: jest.fn(),
+      del: jest.fn(),
+      keys: jest.fn().mockResolvedValue([]),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AbilityService,
         AbilityFactory,
         { provide: PrismaService, useValue: prismaService },
+        { provide: CACHE_SERVICE, useValue: cacheService },
       ],
     }).compile();
 
@@ -48,6 +63,7 @@ describe('AbilityService', () => {
 
   describe('getAbilityForMembership', () => {
     it('should return ability with permissions from database', async () => {
+      cacheService.get.mockResolvedValue(null);
       prismaService.membership.findUnique.mockResolvedValue(
         mockMembershipWithPermissions,
       );
@@ -60,6 +76,7 @@ describe('AbilityService', () => {
     });
 
     it('should return owner ability when isOwner is true', async () => {
+      cacheService.get.mockResolvedValue(null);
       prismaService.membership.findUnique.mockResolvedValue(
         mockOwnerMembership,
       );
@@ -71,6 +88,7 @@ describe('AbilityService', () => {
     });
 
     it('should return empty ability when membership not found', async () => {
+      cacheService.get.mockResolvedValue(null);
       prismaService.membership.findUnique.mockResolvedValue(null);
 
       const ability = await service.getAbilityForMembership('nonexistent');
@@ -78,23 +96,49 @@ describe('AbilityService', () => {
       expect(ability.can('read', 'User')).toBe(false);
     });
 
-    it('should cache ability and not hit database again', async () => {
+    it('should use cached permissions and not hit database', async () => {
+      cacheService.get.mockResolvedValue({
+        permissions: [
+          { action: 'read', subject: 'User' },
+          { action: 'create', subject: 'User' },
+        ],
+      });
+
+      const ability = await service.getAbilityForMembership('membership-123');
+
+      expect(ability.can('read', 'User')).toBe(true);
+      expect(prismaService.membership.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('should cache permissions after fetching from database', async () => {
+      cacheService.get.mockResolvedValue(null);
       prismaService.membership.findUnique.mockResolvedValue(
         mockMembershipWithPermissions,
       );
 
       await service.getAbilityForMembership('membership-123');
-      await service.getAbilityForMembership('membership-123');
 
-      expect(prismaService.membership.findUnique).toHaveBeenCalledTimes(1);
+      expect(cacheService.set).toHaveBeenCalledWith(
+        'ability:membership-123',
+        {
+          permissions: [
+            { action: 'read', subject: 'User' },
+            { action: 'create', subject: 'User' },
+          ],
+        },
+        300,
+      );
     });
   });
 
   describe('getPermissionsForMembership', () => {
-    it('should return permissions array', async () => {
-      prismaService.membership.findUnique.mockResolvedValue(
-        mockMembershipWithPermissions,
-      );
+    it('should return permissions array from cache', async () => {
+      cacheService.get.mockResolvedValue({
+        permissions: [
+          { action: 'read', subject: 'User' },
+          { action: 'create', subject: 'User' },
+        ],
+      });
 
       const permissions =
         await service.getPermissionsForMembership('membership-123');
@@ -106,47 +150,49 @@ describe('AbilityService', () => {
       });
     });
 
-    it('should return cached permissions', async () => {
+    it('should fetch and cache permissions if not in cache', async () => {
+      // Flow: getPermissionsForMembership -> getAbilityForMembership -> getPermissionsForMembership final read
+      // 1st get: null (getPermissionsForMembership initial check)
+      // 2nd get: null (getAbilityForMembership check)
+      // 3rd get: cached value (getPermissionsForMembership final read after caching)
+      cacheService.get
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          permissions: [{ action: 'read', subject: 'User' }],
+        });
       prismaService.membership.findUnique.mockResolvedValue(
         mockMembershipWithPermissions,
       );
 
-      await service.getAbilityForMembership('membership-123');
       const permissions =
         await service.getPermissionsForMembership('membership-123');
 
-      expect(prismaService.membership.findUnique).toHaveBeenCalledTimes(1);
-      expect(permissions).toHaveLength(2);
+      expect(permissions).toHaveLength(1);
     });
   });
 
   describe('invalidateCache', () => {
-    it('should remove entry from cache', async () => {
-      prismaService.membership.findUnique.mockResolvedValue(
-        mockMembershipWithPermissions,
-      );
+    it('should delete cache entry', async () => {
+      await service.invalidateCache('membership-123');
 
-      await service.getAbilityForMembership('membership-123');
-      service.invalidateCache('membership-123');
-      await service.getAbilityForMembership('membership-123');
-
-      expect(prismaService.membership.findUnique).toHaveBeenCalledTimes(2);
+      expect(cacheService.del).toHaveBeenCalledWith('ability:membership-123');
     });
   });
 
   describe('invalidateAllCache', () => {
-    it('should clear all cache entries', async () => {
-      prismaService.membership.findUnique.mockResolvedValue(
-        mockMembershipWithPermissions,
-      );
+    it('should delete all ability cache entries', async () => {
+      cacheService.keys.mockResolvedValue([
+        'ability:membership-1',
+        'ability:membership-2',
+      ]);
 
-      await service.getAbilityForMembership('membership-1');
-      await service.getAbilityForMembership('membership-2');
-      service.invalidateAllCache();
-      await service.getAbilityForMembership('membership-1');
-      await service.getAbilityForMembership('membership-2');
+      await service.invalidateAllCache();
 
-      expect(prismaService.membership.findUnique).toHaveBeenCalledTimes(4);
+      expect(cacheService.keys).toHaveBeenCalledWith('ability:*');
+      expect(cacheService.del).toHaveBeenCalledTimes(2);
+      expect(cacheService.del).toHaveBeenCalledWith('ability:membership-1');
+      expect(cacheService.del).toHaveBeenCalledWith('ability:membership-2');
     });
   });
 });

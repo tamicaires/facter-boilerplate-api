@@ -9,6 +9,7 @@ import { MailModule } from './infra/mail/mail.module';
 import { AuthModule } from './application/auth/auth.module';
 import { CompanyModule } from './application/company/company.module';
 import { CaslModule } from './infra/auth/casl/casl.module';
+import { CacheModule } from './infra/cache/cache.module';
 import { configLoad, validateEnv } from './config';
 import { GlobalExceptionFilter } from './infra/http/filters';
 import { TransformInterceptor } from './infra/http/interceptors';
@@ -49,6 +50,7 @@ validateEnv();
     }),
     PrismaModule,
     MailModule,
+    CacheModule,
     AuthModule,
     CompanyModule,
     CaslModule,
