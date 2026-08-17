@@ -5,10 +5,8 @@ import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './infra/database/prisma/prisma.module';
-import { MailModule } from './infra/mail/mail.module';
+import { HubModule } from './infra/hub/hub.module';
 import { AuthModule } from './application/auth/auth.module';
-import { CompanyModule } from './application/company/company.module';
-import { CaslModule } from './infra/auth/casl/casl.module';
 import { CacheModule } from './infra/cache/cache.module';
 import { configLoad, validateEnv } from './config';
 import { GlobalExceptionFilter } from './infra/http/filters';
@@ -49,11 +47,9 @@ validateEnv();
       inject: [ConfigService],
     }),
     PrismaModule,
-    MailModule,
-    CacheModule,
+    HubModule,
+    CacheModule.forRoot(),
     AuthModule,
-    CompanyModule,
-    CaslModule,
   ],
   controllers: [AppController],
   providers: [

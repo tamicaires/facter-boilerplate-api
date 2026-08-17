@@ -1,12 +1,10 @@
 export * from './env.config';
-export * from './jwt.config';
 export * from './app.config';
-export * from './mail.config';
 export * from './throttle.config';
+export * from './hub.config';
 
-import { jwtConfig } from './jwt.config';
 import { appConfig } from './app.config';
-import { mailConfig } from './mail.config';
 import { throttleConfig } from './throttle.config';
+import { hubConfig } from './hub.config';
 
-export const configLoad = [jwtConfig, appConfig, mailConfig, throttleConfig];
+export const configLoad = [appConfig, throttleConfig, hubConfig];

@@ -10,28 +10,18 @@ const envSchema = z.object({
   // Database
   DATABASE_URL: z.string().url(),
 
-  // JWT
-  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
-  JWT_EXPIRES_IN: z.string().default('15m'),
+  // Hub Integration (required)
+  HUB_API_URL: z.string().url('HUB_API_URL must be a valid URL'),
+  HUB_CLIENT_ID: z.string().min(1, 'HUB_CLIENT_ID is required'),
+  HUB_CLIENT_SECRET: z.string().min(32, 'HUB_CLIENT_SECRET must be at least 32 characters'),
+  HUB_WEBHOOK_SECRET: z.string().min(32, 'HUB_WEBHOOK_SECRET must be at least 32 characters'),
+  HUB_PRODUCT_ID: z.string().min(1, 'HUB_PRODUCT_ID is required'),
 
-  // Refresh Token
-  JWT_REFRESH_SECRET: z.string().min(32).optional(),
-  JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
-
-  // Redis (optional)
+  // Redis (optional in dev, required in production)
   REDIS_URL: z.string().url().optional(),
 
   // Frontend URL (for CORS)
   FRONTEND_URL: z.string().url().default('http://localhost:3000'),
-
-  // Mail (optional - dev mode logs to console)
-  MAIL_HOST: z.string().optional(),
-  MAIL_PORT: z.coerce.number().optional().default(587),
-  MAIL_SECURE: z.enum(['true', 'false']).optional().default('false'),
-  MAIL_USER: z.string().optional(),
-  MAIL_PASS: z.string().optional(),
-  MAIL_FROM_NAME: z.string().optional().default('Facter'),
-  MAIL_FROM_ADDRESS: z.string().email().optional(),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

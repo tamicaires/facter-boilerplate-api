@@ -1,5 +1,5 @@
 // Facter Boilerplate - Prisma Schema
-// Multi-tenant SaaS with RBAC
+// Multi-tenant SaaS integrated with Facter Hub
 
 generator client {
   provider = "prisma-client-js"
@@ -11,60 +11,30 @@ datasource db {
 }
 
 // ============================================================================
-// User & Authentication
+// User (synced from Hub)
 // ============================================================================
 
 model User {
-  id            String    @id @default(cuid())
-  email         String    @unique
-  password      String
-  name          String
-  avatar        String?
-  emailVerified DateTime?
-  isActive      Boolean   @default(true)
+  id        String  @id @default(cuid())
+  hubUserId String  @unique
+  email     String  @unique
+  name      String
+  avatar    String?
+  isActive  Boolean @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // Relations
-  memberships         Membership[]
-  refreshTokens       RefreshToken[]
-  passwordResetTokens PasswordResetToken[]
-
   @@map("users")
 }
 
-model RefreshToken {
-  id        String   @id @default(cuid())
-  token     String   @unique
-  userId    String
-  expiresAt DateTime
-  createdAt DateTime @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@map("refresh_tokens")
-}
-
-model PasswordResetToken {
-  id        String    @id @default(cuid())
-  token     String    @unique
-  userId    String
-  expiresAt DateTime
-  usedAt    DateTime?
-  createdAt DateTime  @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@map("password_reset_tokens")
-}
-
 // ============================================================================
-// Multi-tenancy: Company & Membership
+// Multi-tenancy: Company (synced from Hub)
 // ============================================================================
 
 model Company {
   id       String  @id @default(cuid())
+  hubCompanyId String @unique
   name     String
   slug     String  @unique
   logo     String?
@@ -73,78 +43,5 @@ model Company {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // Relations
-  memberships Membership[]
-  roles       Role[]
-
   @@map("companies")
-}
-
-model Membership {
-  id        String  @id @default(cuid())
-  userId    String
-  companyId String
-  roleId    String
-  isOwner   Boolean @default(false)
-  isActive  Boolean @default(true)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  // Relations
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  role    Role    @relation(fields: [roleId], references: [id])
-
-  @@unique([userId, companyId])
-  @@map("memberships")
-}
-
-// ============================================================================
-// RBAC: Roles & Permissions
-// ============================================================================
-
-model Role {
-  id          String  @id @default(cuid())
-  name        String
-  description String?
-  companyId   String
-  isDefault   Boolean @default(false)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  // Relations
-  company     Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  memberships Membership[]
-  permissions RolePermission[]
-
-  @@unique([name, companyId])
-  @@map("roles")
-}
-
-model Permission {
-  id          String  @id @default(cuid())
-  action      String  // create, read, update, delete, manage
-  subject     String  // User, Company, etc.
-  description String?
-
-  createdAt DateTime @default(now())
-
-  // Relations
-  roles RolePermission[]
-
-  @@unique([action, subject])
-  @@map("permissions")
-}
-
-model RolePermission {
-  roleId       String
-  permissionId String
-
-  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
-
-  @@id([roleId, permissionId])
-  @@map("role_permissions")
 }
